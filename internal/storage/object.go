@@ -11,6 +11,7 @@ type Object struct {
 	Directories []string
 	MIMEType    string
 	BucketName  string
+	checksum    [64]byte
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
 }

@@ -3,7 +3,7 @@ package server
 import (
 	"context"
 
-	"github.com/vilahack/gravity/api/proto"
+	gravitypb "github.com/vilahack/gravity/api/proto"
 )
 
 func (s *GRPCServer) ListObjects(
@@ -20,8 +20,8 @@ func (s *GRPCServer) DownloadObject(
 	return nil // TODO
 }
 
-func (s *GRPCServer) UploadObject(
-	stream gravitypb.BucketService_UploadObjectServer,
+func (s *GRPCServer) UpsertObject(
+	stream gravitypb.BucketService_UpsertObjectClient,
 ) error {
 	return nil // TODO
 }

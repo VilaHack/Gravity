@@ -12,7 +12,7 @@ import (
 	"go.opentelemetry.io/otel/sdk/resource"
 	semconv "go.opentelemetry.io/otel/semconv/v1.37.0"
 
-	"github.com/vilahack/gravity/api/proto"
+	gravitypb "github.com/vilahack/gravity/api/proto"
 	"github.com/vilahack/gravity/internal/storage"
 )
 

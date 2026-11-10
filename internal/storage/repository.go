@@ -16,20 +16,20 @@ var (
 )
 
 type Repository struct {
-	Database *badger.DB
+	db *badger.DB
 }
 
 func NewRepository(database *badger.DB) *Repository {
 	return &Repository{
-		Database: database,
+		db: database,
 	}
 }
 
-func (repository *Repository) GetBucket(bucketName string) (*Bucket, error) {
+func (r *Repository) GetBucket(bucketName string) (*Bucket, error) {
 	var bucket Bucket
 
-	err := repository.Database.View(func(transaction *badger.Txn) error {
-		item, err := transaction.Get(bucketKey(bucketName))
+	err := r.db.View(func(txn *badger.Txn) error {
+		item, err := txn.Get(bucketKey(bucketName))
 		if err != nil {
 			return ErrBucketNotFound
 		}
@@ -50,14 +50,14 @@ func (repository *Repository) GetBucket(bucketName string) (*Bucket, error) {
 	return &bucket, nil
 }
 
-func (repository *Repository) InsertBucket(bucket *Bucket) error {
+func (r *Repository) InsertBucket(bucket *Bucket) error {
 	value, err := json.Marshal(bucket)
 	if err != nil {
 		return err
 	}
 
-	err = repository.Database.Update(func(transaction *badger.Txn) error {
-		err := transaction.Set(bucketKey(bucket.Name), value)
+	err = r.db.Update(func(txn *badger.Txn) error {
+		err := txn.Set(bucketKey(bucket.Name), value)
 		if err != nil {
 			return err
 		}
@@ -71,14 +71,14 @@ func (repository *Repository) InsertBucket(bucket *Bucket) error {
 	return nil
 }
 
-func (repository *Repository) GetObject(
+func (r *Repository) GetObject(
 	bucket, name string,
 	directories []string,
 ) (*Object, error) {
 	var object Object
 
-	err := repository.Database.View(func(transaction *badger.Txn) error {
-		item, err := transaction.Get(objectKey(bucket, name, directories))
+	err := r.db.View(func(txn *badger.Txn) error {
+		item, err := txn.Get(objectKey(bucket, name, directories))
 		if err != nil {
 			return ErrObjectNotFound
 		}
@@ -100,7 +100,7 @@ func (repository *Repository) GetObject(
 	return &object, nil
 }
 
-func (repository *Repository) InsertObject(object *Object) error {
+func (r *Repository) InsertObject(object *Object) error {
 	value, err := json.Marshal(object)
 	if err != nil {
 		return err
@@ -108,8 +108,8 @@ func (repository *Repository) InsertObject(object *Object) error {
 
 	objectKey := objectKey(object.BucketName, object.Name, object.Directories)
 
-	err = repository.Database.View(func(transaction *badger.Txn) error {
-		_, err := transaction.Get(objectKey)
+	err = r.db.View(func(txn *badger.Txn) error {
+		_, err := txn.Get(objectKey)
 		if err == nil {
 			return ErrObjectAlreadyExists
 		}
@@ -119,8 +119,8 @@ func (repository *Repository) InsertObject(object *Object) error {
 		return err
 	}
 
-	err = repository.Database.Update(func(transaction *badger.Txn) error {
-		err := transaction.Set(objectKey, value)
+	err = r.db.Update(func(txn *badger.Txn) error {
+		err := txn.Set(objectKey, value)
 		if err != nil {
 			return err
 		}

@@ -58,8 +58,8 @@ func createObjectPath(rootPath string, bucket, id uuid.UUID) (*string, error) {
 	return &fullPath, nil
 }
 
-func (fileSystem *FileSystem) UpsertObject(meta Object, data []byte) error {
-	path, err := createObjectPath(fileSystem.rootPath, meta.ID, meta.ID)
+func (fs *FileSystem) UpsertObject(meta *Object, data []byte) error {
+	path, err := createObjectPath(fs.rootPath, meta.ID, meta.ID)
 	if err != nil {
 		return err
 	}
@@ -72,11 +72,30 @@ func (fileSystem *FileSystem) UpsertObject(meta Object, data []byte) error {
 	return nil
 }
 
-func (fileSystem *FileSystem) DeleteObject(meta Object) error {
-	err := os.Remove(getBucketPath(fileSystem.rootPath, meta.ID) + getObjectPath(meta.ID))
+func (fs *FileSystem) DeleteObject(meta Object) error {
+	err := os.Remove(getBucketPath(fs.rootPath, meta.ID) + getObjectPath(meta.ID))
 
 	if err != nil {
 		fmt.Errorf("[FileSystem]: failed to delete object %s. Err: %v", meta.Name, err)
+	}
+
+	return nil
+}
+
+func (fs *FileSystem) UpsertBucket(meta *Bucket) error {
+	_, err := createBucketPath(fs.rootPath, meta.ID)
+	if err != nil {
+		return err
+	}
+
+	return nil
+}
+
+func (fs *FileSystem) DeleteBucket(meta Bucket) error {
+	path := getBucketPath(fs.rootPath, meta.ID)
+	err := os.RemoveAll(path)
+	if err != nil {
+		return fmt.Errorf("[FileSystem]: failed to delete bucket %s. Err: %v", meta.Name, err)
 	}
 
 	return nil
