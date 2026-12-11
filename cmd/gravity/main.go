@@ -66,8 +66,9 @@ func main() {
 	s := grpc.NewServer(opts...)
 
 	storageRepository := storage.NewRepository(db)
+	storageFileSystem := storage.NewFileSystem(cfg.StorageDirectory)
 
-	storageService := storage.NewService(storageRepository)
+	storageService := storage.NewService(storageRepository, storageFileSystem)
 
 	gravitypb.RegisterBucketServiceServer(s, server.NewGRPCServer(storageService))
 

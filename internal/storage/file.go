@@ -20,18 +20,18 @@ func NewFileSystem(rootPath string) *FileSystem {
 	}
 }
 
-func getObjectPath(id uuid.UUID) string {
-	idStr := id.String()
+func getObjectPath(objectID uuid.UUID) string {
+	idStr := objectID.String()
 	return fmt.Sprintf("%s/%s.blob", idStr[0:2], idStr)
 }
 
-func getBucketPath(rootPath string, id uuid.UUID) string {
-	idStr := id.String()
+func getBucketPath(rootPath string, bucketID uuid.UUID) string {
+	idStr := bucketID.String()
 	return fmt.Sprintf("%s/%s/%s/", rootPath, idStr[0:2], idStr)
 }
 
-func createBucketPath(rootPath string, id uuid.UUID) (*string, error) {
-	path := getBucketPath(rootPath, id)
+func createBucketPath(rootPath string, bucketID uuid.UUID) (*string, error) {
+	path := getBucketPath(rootPath, bucketID)
 
 	err := os.Mkdir(path, FilePermissions)
 	if err != nil {
@@ -41,13 +41,13 @@ func createBucketPath(rootPath string, id uuid.UUID) (*string, error) {
 	return &path, nil
 }
 
-func createObjectPath(rootPath string, bucket, id uuid.UUID) (*string, error) {
-	bucketPath, err := createBucketPath(rootPath, bucket)
+func createObjectPath(rootPath string, bucketID, objectID uuid.UUID) (*string, error) {
+	bucketPath, err := createBucketPath(rootPath, bucketID)
 	if err != nil {
 		return nil, err
 	}
 
-	idStr := id.String()
+	idStr := objectID.String()
 	fullPath := fmt.Sprintf("%s%s", bucketPath, idStr[0:2])
 
 	err = os.Mkdir(fullPath, FilePermissions)
@@ -58,32 +58,43 @@ func createObjectPath(rootPath string, bucket, id uuid.UUID) (*string, error) {
 	return &fullPath, nil
 }
 
-func (fs *FileSystem) UpsertObject(meta *Object, data []byte) error {
-	path, err := createObjectPath(fs.rootPath, meta.ID, meta.ID)
+func (fs *FileSystem) UpsertObject(bucketID, objectID uuid.UUID, data []byte) error {
+	path, err := createObjectPath(fs.rootPath, bucketID, objectID)
 	if err != nil {
 		return err
 	}
 
-	err = os.WriteFile(fmt.Sprintf("%s/%s.blob", path, meta.ID), data, FilePermissions)
+	err = os.WriteFile(fmt.Sprintf("%s/%s.blob", path, objectID), data, FilePermissions)
 	if err != nil {
-		fmt.Errorf("[FileSystem]: failed to upsert object %s. Err: %v", meta.Name, err)
+		fmt.Errorf("[FileSystem]: failed to upsert object with ID: %s. Err: %v", objectID, err)
 	}
 
 	return nil
 }
 
-func (fs *FileSystem) DeleteObject(meta Object) error {
-	err := os.Remove(getBucketPath(fs.rootPath, meta.ID) + getObjectPath(meta.ID))
+func (fs *FileSystem) DeleteObject(bucketID, objectID uuid.UUID) error {
+	err := os.Remove(getBucketPath(fs.rootPath, bucketID) + getObjectPath(objectID))
 
 	if err != nil {
-		fmt.Errorf("[FileSystem]: failed to delete object %s. Err: %v", meta.Name, err)
+		fmt.Errorf("[FileSystem]: failed to delete object with ID: %s. Err: %v", objectID, err)
 	}
 
 	return nil
 }
 
-func (fs *FileSystem) UpsertBucket(meta *Bucket) error {
-	_, err := createBucketPath(fs.rootPath, meta.ID)
+func (fs *FileSystem) GetObject(
+	bucketID, objectID uuid.UUID) ([]byte, error) {
+	path := getBucketPath(fs.rootPath, bucketID) + getObjectPath(objectID)
+
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	return data, nil
+}
+
+func (fs *FileSystem) UpsertBucket(bucketID uuid.UUID) error {
+	_, err := createBucketPath(fs.rootPath, bucketID)
 	if err != nil {
 		return err
 	}
@@ -91,11 +102,15 @@ func (fs *FileSystem) UpsertBucket(meta *Bucket) error {
 	return nil
 }
 
-func (fs *FileSystem) DeleteBucket(meta Bucket) error {
-	path := getBucketPath(fs.rootPath, meta.ID)
+func (fs *FileSystem) DeleteBucket(bucketID uuid.UUID) error {
+	path := getBucketPath(fs.rootPath, bucketID)
 	err := os.RemoveAll(path)
 	if err != nil {
-		return fmt.Errorf("[FileSystem]: failed to delete bucket %s. Err: %v", meta.Name, err)
+		return fmt.Errorf(
+			"[FileSystem]: failed to delete bucket with ID: %s. Err: %v",
+			bucketID,
+			err,
+		)
 	}
 
 	return nil
