@@ -18,68 +18,120 @@ func NewService(r *Repository, fs *FileSystem) *Service {
 	}
 }
 
-func (s *Service) upsertBucket(bucketName string, allowedMIMETypes []string) (*Bucket, error) {
-	bucket, err := s.repository.GetBucket(bucketName)
+type UpsertBucketInput struct {
+	BucketName       string
+	MaxSize          uint32 // size in bytes
+	MaxFileSize      uint32 // size in bytes
+	AllowedMIMETypes []string
+}
+
+type UpsertBucketResult struct {
+	Bucket     Bucket
+	WasCreated bool
+}
+
+func (s *Service) upsertBucket(input UpsertBucketInput) (UpsertBucketResult, error) {
+	bucket, err := s.repository.GetBucket(input.BucketName)
 	if err != nil && !errors.Is(err, ErrBucketNotFound) {
-		return nil, err
+		return UpsertBucketResult{}, err
 	}
 
 	if errors.Is(err, ErrBucketNotFound) {
-		bucket = NewDefaultBucket(bucketName)
-		if allowedMIMETypes != nil {
-			bucket.AlloweMIMETypes = allowedMIMETypes
+		newBucket := NewDefaultBucket(input.BucketName)
+		if input.AllowedMIMETypes != nil {
+			newBucket.AllowedMIMETypes = input.AllowedMIMETypes
 		}
 
-		if err := s.repository.InsertBucket(bucket); err != nil {
-			return nil, err
+		if err := s.fileSystem.UpsertBucket(newBucket.ID); err != nil {
+			return UpsertBucketResult{}, err
+		}
+		if err := s.repository.InsertBucket(newBucket); err != nil {
+			return UpsertBucketResult{}, err
 		}
 
-		if err := s.fileSystem.UpsertBucket(bucket.ID); err != nil {
-			return nil, err
-		}
+		return UpsertBucketResult{
+			Bucket:     *newBucket,
+			WasCreated: true,
+		}, nil
 	}
 
-	return bucket, nil
+	return UpsertBucketResult{
+		Bucket:     bucket,
+		WasCreated: false,
+	}, nil
 }
 
-func (s *Service) UpsertBucket(bucketName string, allowedMIMETypes []string)
+func (s *Service) UpsertBucket(bucketName string, allowedMIMETypes []string) {
 
-func (s *Service) UpsertObject(
-	bucketName, objectName, contentType string,
-	directories []string,
-	data []byte,
-) ([]byte, error) {
+}
+
+type UpsertObjectInput struct {
+	BucketName  string
+	ObjectName  string
+	ContentType string
+	Directories []string
+	Data        []byte
+}
+
+type UpsertObjectResult struct {
+	Checksum      [sha512.Size]byte
+	BucketCreated bool
+}
+
+func (s *Service) UpsertObject(input UpsertObjectInput) (UpsertObjectResult, error) {
 
 	// We just want to create a default bucket it it doesn't exist
-	bucket, err := s.upsertBucket(bucketName, nil)
+	bucketResult, err := s.upsertBucket(UpsertBucketInput{BucketName: input.BucketName})
 	if err != nil {
-		return nil, err
+		return UpsertObjectResult{}, err
 	}
 
-	object, err := s.repository.GetObject(bucketName, objectName, directories)
-	checksum := sha512.Sum512(data)
+	object, err := s.repository.GetObject(
+		input.BucketName,
+		input.ObjectName,
+		input.Directories,
+	)
+	checksum := sha512.Sum512(input.Data)
 
 	switch {
 	case err == nil:
 		// If the checksum is the same, there is no need to update the object
 		if object.checksum != checksum {
-			s.fileSystem.UpsertObject(bucket.ID, object.ID, data)
+			if err := s.fileSystem.UpsertObject(
+				bucketResult.Bucket.ID,
+				object.ID,
+				input.Data,
+			); err != nil {
+				return UpsertObjectResult{}, err
+			}
 		}
 
 	case errors.Is(err, ErrObjectNotFound):
-		newObject := NewObject(objectName, contentType, bucketName, directories)
-		if err := s.repository.InsertObject(newObject); err != nil {
-			return nil, err
+		newObject := NewObject(
+			input.ObjectName,
+			input.ContentType,
+			input.BucketName,
+			input.Directories,
+		)
+		if err := s.fileSystem.UpsertObject(
+			bucketResult.Bucket.ID,
+			newObject.ID,
+			input.Data,
+		); err != nil {
+			return UpsertObjectResult{}, err
 		}
-		if err := s.fileSystem.UpsertObject(bucket.ID, newObject.ID, data); err != nil {
-			return nil, err
+		if err := s.repository.InsertObject(newObject); err != nil {
+			return UpsertObjectResult{}, err
 		}
 
 	default:
-		return nil, err
+		return UpsertObjectResult{}, err
 	}
 
-	return checksum[:], nil
+	return UpsertObjectResult{
+		Checksum:      checksum,
+		BucketCreated: bucketResult.WasCreated,
+	}, nil
 }
 
 func (s *Service) DownloadObject(bucket, name string, directories []string) ([]byte, error) {

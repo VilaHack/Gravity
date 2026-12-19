@@ -25,29 +25,29 @@ func NewRepository(database *badger.DB) *Repository {
 	}
 }
 
-func (r *Repository) GetBucket(bucketName string) (*Bucket, error) {
+func (r *Repository) GetBucket(bucketName string) (Bucket, error) {
 	var bucket Bucket
 
 	err := r.db.View(func(txn *badger.Txn) error {
 		item, err := txn.Get(bucketKey(bucketName))
 		if err != nil {
-			return ErrBucketNotFound
+			if errors.Is(err, badger.ErrKeyNotFound) {
+				return ErrBucketNotFound
+			}
+			return fmt.Errorf("get bucket %q: %w", bucketName, err)
 		}
 
 		err = item.Value(func(val []byte) error {
 			return json.Unmarshal(val, &bucket)
 		})
-		if err != nil {
-			return err
-		}
 
-		return nil
+		return err
 	})
 	if err != nil {
-		return nil, err
+		return Bucket{}, err
 	}
 
-	return &bucket, nil
+	return bucket, nil
 }
 
 func (r *Repository) InsertBucket(bucket *Bucket) error {

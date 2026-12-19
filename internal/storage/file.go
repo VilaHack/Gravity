@@ -48,7 +48,7 @@ func createObjectPath(rootPath string, bucketID, objectID uuid.UUID) (*string, e
 	}
 
 	idStr := objectID.String()
-	fullPath := fmt.Sprintf("%s%s", bucketPath, idStr[0:2])
+	fullPath := fmt.Sprintf("%s%s", *bucketPath, idStr[0:2])
 
 	err = os.Mkdir(fullPath, FilePermissions)
 	if err != nil {
@@ -64,9 +64,13 @@ func (fs *FileSystem) UpsertObject(bucketID, objectID uuid.UUID, data []byte) er
 		return err
 	}
 
-	err = os.WriteFile(fmt.Sprintf("%s/%s.blob", path, objectID), data, FilePermissions)
+	err = os.WriteFile(fmt.Sprintf("%s/%s.blob", *path, objectID), data, FilePermissions)
 	if err != nil {
-		fmt.Errorf("[FileSystem]: failed to upsert object with ID: %s. Err: %v", objectID, err)
+		return fmt.Errorf(
+			"[FileSystem]: failed to upsert object with ID: %s. Err: %v",
+			objectID,
+			err,
+		)
 	}
 
 	return nil
@@ -76,7 +80,11 @@ func (fs *FileSystem) DeleteObject(bucketID, objectID uuid.UUID) error {
 	err := os.Remove(getBucketPath(fs.rootPath, bucketID) + getObjectPath(objectID))
 
 	if err != nil {
-		fmt.Errorf("[FileSystem]: failed to delete object with ID: %s. Err: %v", objectID, err)
+		return fmt.Errorf(
+			"[FileSystem]: failed to delete object with ID: %s. Err: %v",
+			objectID,
+			err,
+		)
 	}
 
 	return nil

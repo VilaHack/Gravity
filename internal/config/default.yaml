@@ -1,0 +1,7 @@
+port: 50051
+storage_directory: /var/lib/gravity/files/
+bucket:
+  default_max_size: 2GB
+  default_max_file_size: 50MB
+  allowed_mime_types: []
+database: /var/lib/gravity/db/gravity.db

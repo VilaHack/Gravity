@@ -3,6 +3,8 @@ package server
 import (
 	"context"
 
+	"google.golang.org/grpc"
+
 	gravitypb "github.com/vilahack/gravity/api/proto"
 )
 
@@ -15,13 +17,13 @@ func (s *GRPCServer) ListObjects(
 
 func (s *GRPCServer) DownloadObject(
 	request *gravitypb.DownloadObjectRequest,
-	stream gravitypb.BucketService_DownloadObjectServer,
+	stream grpc.ServerStreamingServer[gravitypb.DownloadObjectResponse],
 ) error {
 	return nil // TODO
 }
 
 func (s *GRPCServer) UpsertObject(
-	stream gravitypb.BucketService_UpsertObjectClient,
+	stream grpc.ClientStreamingServer[gravitypb.UpsertObjectRequest, gravitypb.UpsertObjectResponse],
 ) error {
 	return nil // TODO
 }
