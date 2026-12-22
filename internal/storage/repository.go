@@ -9,10 +9,10 @@ import (
 )
 
 var (
-	ErrBucketNotFound      = errors.New("bucket not found")
-	ErrBucketAlreadyExists = errors.New("bucket already exists")
-	ErrObjectNotFound      = errors.New("object not found")
-	ErrObjectAlreadyExists = errors.New("object already exists")
+	ErrBucketNotFound      = errors.New("[Repository]: bucket not found")
+	ErrBucketAlreadyExists = errors.New("[Repository]: bucket already exists")
+	ErrObjectNotFound      = errors.New("[Repository]: object not found")
+	ErrObjectAlreadyExists = errors.New("[Repository]: object already exists")
 )
 
 type Repository struct {
@@ -34,7 +34,7 @@ func (r *Repository) GetBucket(bucketName string) (Bucket, error) {
 			if errors.Is(err, badger.ErrKeyNotFound) {
 				return ErrBucketNotFound
 			}
-			return fmt.Errorf("get bucket %q: %w", bucketName, err)
+			return fmt.Errorf("[Repository]: get bucket %q: %w", bucketName, err)
 		}
 
 		err = item.Value(func(val []byte) error {
@@ -56,29 +56,42 @@ func (r *Repository) InsertBucket(bucket *Bucket) error {
 		return err
 	}
 
-	err = r.db.Update(func(txn *badger.Txn) error {
-		err := txn.Set(bucketKey(bucket.Name), value)
+	bucketKey := bucketKey(bucket.Name)
+
+	if err := r.db.View(func(txn *badger.Txn) error {
+		_, err := txn.Get(bucketKey)
+
+		if err != nil && !errors.Is(err, badger.ErrKeyNotFound) {
+			return fmt.Errorf("[Repository]: insert bucket %s: %w", bucketKey, err)
+		}
+
+		if err == nil {
+			return ErrBucketAlreadyExists
+		}
+
+		return nil
+	}); err != nil {
+		return err
+	}
+
+	return r.db.Update(func(txn *badger.Txn) error {
+		err := txn.Set(bucketKey, value)
 		if err != nil {
-			return err
+			return fmt.Errorf("[Repository]: insert bucket %s: %w", bucketKey, err)
 		}
 
 		return nil
 	})
-	if err != nil {
-		return err
-	}
-
-	return nil
 }
 
 func (r *Repository) GetObject(
-	bucket, name string,
+	bucketName, objectName string,
 	directories []string,
-) (*Object, error) {
+) (Object, error) {
 	var object Object
 
-	err := r.db.View(func(txn *badger.Txn) error {
-		item, err := txn.Get(objectKey(bucket, name, directories))
+	if err := r.db.View(func(txn *badger.Txn) error {
+		item, err := txn.Get(objectKey(bucketName, objectName, directories))
 		if err != nil {
 			return ErrObjectNotFound
 		}
@@ -91,13 +104,11 @@ func (r *Repository) GetObject(
 		}
 
 		return nil
-	})
-
-	if err != nil {
-		return nil, err
+	}); err != nil {
+		return Object{}, err
 	}
 
-	return &object, nil
+	return object, nil
 }
 
 func (r *Repository) InsertObject(object *Object) error {
@@ -108,25 +119,50 @@ func (r *Repository) InsertObject(object *Object) error {
 
 	objectKey := objectKey(object.BucketName, object.Name, object.Directories)
 
-	err = r.db.View(func(txn *badger.Txn) error {
+	if err := r.db.View(func(txn *badger.Txn) error {
 		_, err := txn.Get(objectKey)
 		if err == nil {
 			return ErrObjectAlreadyExists
 		}
 		return nil
-	})
-	if err != nil {
+	}); err != nil {
 		return err
 	}
 
-	err = r.db.Update(func(txn *badger.Txn) error {
+	return r.db.Update(func(txn *badger.Txn) error {
 		err := txn.Set(objectKey, value)
 		if err != nil {
-			return err
+			return fmt.Errorf("[Repository]: insert object %s: %w", objectKey, err)
 		}
 
 		return nil
 	})
+}
 
-	return err
+func (r *Repository) DeleteObject(bucketName, objectName string, directories []string) error {
+	objectKey := objectKey(bucketName, objectName, directories)
+
+	if err := r.db.View(func(txn *badger.Txn) error {
+		_, err := txn.Get(objectKey)
+		if err != nil {
+			if errors.Is(err, badger.ErrKeyNotFound) {
+				return ErrBucketNotFound
+			}
+
+			return fmt.Errorf("[Repository]: delete object %s: %w", objectKey, err)
+		}
+
+		return nil
+	}); err != nil {
+		return err
+	}
+
+	return r.db.Update(func(txn *badger.Txn) error {
+		err := txn.Delete(objectKey)
+		if err != nil {
+			return fmt.Errorf("[Repository]: delete object %s: %w", objectKey, err)
+		}
+
+		return nil
+	})
 }
