@@ -6,61 +6,50 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"path/filepath"
 
 	"go.yaml.in/yaml/v4"
 )
 
-//go:embed default.yaml
-var defaultConfigYAML []byte
-
 const (
-	dir = "/etc/gravity/config.yaml"
+	listenAddr   = "127.0.0.1:50051"
+	storageDir   = "/var/lib/gravity/files"
+	databasePath = "/var/lib/gravity/db/gravity.db"
+	configPath   = "/etc/gravity/config.yaml"
 )
 
-type BucketConfig struct {
-	DefaultMaxSize     string   `yaml:"default_max_size"`
-	DefaultMaxFileSize string   `yaml:"default_max_file_size"`
-	AllowedMIMETypes   []string `yaml:"allowed_mime_types"`
-}
-
 type Config struct {
-	Port             int          `yaml:"port"`
-	StorageDirectory string       `yaml:"storage_directory"`
-	BucketConfig     BucketConfig `yaml:"bucket"`
-	Database         string       `yaml:"database"`
+	ListenAddr       string
+	StorageDirectory string
+	Database         string
 }
 
-func overridePath() (string, error) {
+func getConfigPath() string {
 	if p := os.Getenv("GRAVITY_CONFIG"); p != "" {
-		return p, nil
+		return p
 	}
-	return filepath.Join(dir, "gravity", "config.yaml"), nil
+	return configPath
 }
 
-func LoadConfig() (*Config, error) {
-	var cfg Config
-
-	if err := yaml.Load(defaultConfigYAML, &cfg); err != nil {
-		return nil, fmt.Errorf("load embedded default config: %w", err)
+func LoadConfig() (Config, error) {
+	cfg := Config{
+		ListenAddr:       listenAddr,
+		StorageDirectory: storageDir,
+		Database:         databasePath,
 	}
 
-	overridePath, err := overridePath()
-	if err != nil {
-		return nil, err
-	}
+	overridePath := getConfigPath()
 
 	b, err := os.ReadFile(overridePath)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
-			return &cfg, nil
+			return cfg, nil
 		}
-		return nil, fmt.Errorf("read override config %s: %w", overridePath, err)
+		return Config{}, fmt.Errorf("config: read override config %s: %w", overridePath, err)
 	}
 
 	if err := yaml.Load(b, &cfg); err != nil {
-		return nil, fmt.Errorf("parse override config %s: %w", overridePath, err)
+		return Config{}, fmt.Errorf("config: parse override config %s: %w", overridePath, err)
 	}
 
-	return &cfg, nil
+	return cfg, nil
 }

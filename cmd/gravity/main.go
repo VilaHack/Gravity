@@ -53,9 +53,9 @@ func main() {
 		}
 	}()
 
-	slog.Info("starting gravity microservice", "port", cfg.Port)
+	slog.Info("starting gravity microservice", "listen address", cfg.ListenAddr)
 
-	lis, err := net.Listen("tcp", fmt.Sprintf(":%d", cfg.Port))
+	lis, err := net.Listen("tcp", cfg.ListenAddr)
 	if err != nil {
 		slog.Error("failed to start listener", "error", err)
 		os.Exit(1)

@@ -16,9 +16,9 @@ type Object struct {
 	UpdatedAt   time.Time
 }
 
-func NewObject(name, MIMEType, bucketName string, directories []string) *Object {
+func NewObject(name, MIMEType, bucketName string, directories []string) Object {
 	currentTime := time.Now()
-	return &Object{
+	return Object{
 		ID:          uuid.NewV4(),
 		Name:        name,
 		Directories: directories,

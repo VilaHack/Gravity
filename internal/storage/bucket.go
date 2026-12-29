@@ -12,8 +12,8 @@ type Bucket struct {
 	CreatedAt        time.Time
 }
 
-func NewDefaultBucket(name string) *Bucket {
-	return &Bucket{
+func NewDefaultBucket(name string) Bucket {
+	return Bucket{
 		ID:               uuid.NewV4(),
 		Name:             name,
 		AllowedMIMETypes: []string{"*"},

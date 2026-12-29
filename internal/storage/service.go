@@ -50,7 +50,7 @@ func (s *Service) upsertBucket(input UpsertBucketInput) (UpsertBucketResult, err
 		}
 
 		return UpsertBucketResult{
-			Bucket:     *newBucket,
+			Bucket:     newBucket,
 			WasCreated: true,
 		}, nil
 	}
